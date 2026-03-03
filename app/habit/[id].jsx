@@ -1,92 +1,126 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   Pressable,
-  TextInput,
   Platform,
-  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { useTheme } from "@/context/ThemeContext";
-import { useHabits } from "@/context/HabitContext";
-import { Colors, HABIT_COLORS } from "@/constants/colors";
+import { Colors } from "@/constants/colors";
 import {
-  getCompletionsForHabit,
-  getHabitStreak,
-  HabitCompletion,
-  formatDate,
-  getTodayString,
+  getAllChallenges,
+  getChallengeEnrollments,
+  getChallengeCompletions,
+  toggleChallengeDay,
 } from "@/lib/database";
 
-const ICONS = [
-  { id: "water", set: "Ionicons", name: "water-outline" },
-  { id: "fitness", set: "Ionicons", name: "fitness-outline" },
-  { id: "book", set: "Ionicons", name: "book-outline" },
-  { id: "brain", set: "MaterialCommunityIcons", name: "brain" },
-  { id: "moon", set: "Ionicons", name: "moon-outline" },
-  { id: "leaf", set: "Ionicons", name: "leaf-outline" },
-  { id: "heart", set: "Ionicons", name: "heart-outline" },
-  { id: "star", set: "Ionicons", name: "star-outline" },
-  { id: "walk", set: "MaterialCommunityIcons", name: "walk" },
-  { id: "edit", set: "Ionicons", name: "pencil-outline" },
-  { id: "trophy", set: "Ionicons", name: "trophy-outline" },
-  { id: "timer", set: "Ionicons", name: "timer-outline" },
-  { id: "musical", set: "Ionicons", name: "musical-notes-outline" },
-  { id: "code", set: "Ionicons", name: "code-slash-outline" },
-  { id: "language", set: "MaterialCommunityIcons", name: "translate" },
-  { id: "nutrition", set: "MaterialCommunityIcons", name: "food-apple-outline" },
-  { id: "journal", set: "Ionicons", name: "journal-outline" },
-  { id: "smile", set: "Ionicons", name: "happy-outline" },
-  { id: "savings", set: "Ionicons", name: "cash-outline" },
-  { id: "yoga", set: "MaterialCommunityIcons", name: "yoga" },
-  { id: "sleep", set: "Ionicons", name: "bed-outline" },
-  { id: "paint", set: "Ionicons", name: "color-palette-outline" },
-  { id: "pill", set: "MaterialCommunityIcons", name: "pill" },
-  { id: "weight", set: "MaterialCommunityIcons", name: "weight-lifter" },
-] as const;
+function ChallengeIcon({ icon, color, size = 20 }) {
+  const iconMap = {
+    fitness: { set: "Ionicons", name: "fitness-outline" },
+    water: { set: "Ionicons", name: "water-outline" },
+    book: { set: "Ionicons", name: "book-outline" },
+    brain: { set: "MaterialCommunityIcons", name: "brain" },
+    moon: { set: "Ionicons", name: "moon-outline" },
+    heart: { set: "Ionicons", name: "heart-outline" },
+    leaf: { set: "Ionicons", name: "leaf-outline" },
+    walk: { set: "MaterialCommunityIcons", name: "walk" },
+    edit: { set: "Ionicons", name: "pencil-outline" },
+    "phone-off": { set: "MaterialCommunityIcons", name: "cellphone-off" },
+    trophy: { set: "Ionicons", name: "trophy-outline" },
+  };
+  const info = iconMap[icon] ?? { set: "Ionicons", name: "trophy-outline" };
+  
+  if (info.set === "MaterialCommunityIcons") {
+    return (
+      <MaterialCommunityIcons
+        name={info.name}
+        size={size}
+        color={color}
+      />
+    );
+  }
+  return <Ionicons name={info.name} size={size} color={color} />;
+}
 
-const CATEGORIES = ["general", "health", "fitness", "mind", "sleep", "nutrition", "learning", "productivity", "social", "finance", "creativity"];
+function getStage(day) {
+  if (day <= 10) return { label: "Initiation", color: "#FB8C00", emoji: "🌱" };
+  if (day <= 21) return { label: "Consistency", color: "#1E88E5", emoji: "💪" };
+  return { label: "Maintenance", color: "#43A047", emoji: "🏆" };
+}
 
-export default function EditHabitScreen() {
+export default function ChallengeDetailScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { habits, editHabit, removeHabit } = useHabits();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id } = useLocalSearchParams();
 
-  const habit = habits.find((h) => h.id === id);
+  const [enrollment, setEnrollment] = useState(null);
+  const [challenge, setChallenge] = useState(null);
+  const [completedDays, setCompletedDays] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const [name, setName] = useState(habit?.name ?? "");
-  const [selectedIcon, setSelectedIcon] = useState(habit?.icon ?? "star");
-  const [selectedColor, setSelectedColor] = useState(habit?.color ?? Colors.primary);
-  const [frequency, setFrequency] = useState<"daily" | "weekly" | "interval">(habit?.frequency ?? "daily");
-  const [notes, setNotes] = useState(habit?.notes ?? "");
-  const [category, setCategory] = useState(habit?.category ?? "general");
-  const [saving, setSaving] = useState(false);
-  const [streak, setStreak] = useState(0);
-  const [completions, setCompletions] = useState<HabitCompletion[]>([]);
-
-  useEffect(() => {
-    if (!id) return;
-    getHabitStreak(id).then(setStreak);
-    const thirtyAgo = new Date();
-    thirtyAgo.setDate(thirtyAgo.getDate() - 29);
-    getCompletionsForHabit(
-      id,
-      formatDate(thirtyAgo),
-      getTodayString()
-    ).then(setCompletions);
+  const loadData = useCallback(async () => {
+    const [enrollments, challenges] = await Promise.all([
+      getChallengeEnrollments(),
+      getAllChallenges(),
+    ]);
+    const e = enrollments.find((x) => x.id === id);
+    if (!e) {
+      setLoading(false);
+      return;
+    }
+    const c = challenges.find((x) => x.id === e.challenge_id);
+    setEnrollment(e);
+    setChallenge(c ?? null);
+    const completed = await getChallengeCompletions(id);
+    setCompletedDays(completed);
+    setLoading(false);
   }, [id]);
 
-  if (!habit) {
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleToggleDay = async (dayNum) => {
+    if (!enrollment) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await toggleChallengeDay(enrollment.id, dayNum);
+    const updated = await getChallengeCompletions(enrollment.id);
+    setCompletedDays(updated);
+  };
+
+  const today = new Date();
+  const startDate = enrollment ? new Date(enrollment.start_date + "T00:00:00") : new Date();
+  const diffMs = today.getTime() - startDate.getTime();
+  const currentDay = Math.min(Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1, 30);
+
+  const pct = challenge ? Math.round((completedDays.length / challenge.duration_days) * 100) : 0;
+  const stage = getStage(currentDay);
+
+  const tips = challenge ? JSON.parse(challenge.daily_tips || "[]") : [];
+  const todayTip = tips[currentDay - 1] ?? "";
+
+  const topPadding = Platform.OS === "web" ? 67 : insets.top;
+  const bottomPadding = Platform.OS === "web" ? 34 : insets.bottom;
+
+  if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }]}>
-        <Text style={{ color: colors.text, fontFamily: "Nunito_400Regular" }}>Habit not found</Text>
+        <Text style={{ color: colors.textSecondary, fontFamily: "Nunito_400Regular" }}>Loading...</Text>
+      </View>
+    );
+  }
+
+  if (!enrollment || !challenge) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }]}>
+        <Text style={{ color: colors.text, fontFamily: "Nunito_400Regular" }}>Challenge not found</Text>
         <Pressable onPress={() => router.back()}>
           <Text style={{ color: Colors.primary, fontFamily: "Nunito_600SemiBold", marginTop: 12 }}>Go back</Text>
         </Pressable>
@@ -94,231 +128,126 @@ export default function EditHabitScreen() {
     );
   }
 
-  const handleSave = async () => {
-    if (!name.trim()) {
-      Alert.alert("Name required", "Please enter a habit name.");
-      return;
-    }
-    setSaving(true);
-    try {
-      await editHabit(id!, {
-        name: name.trim(),
-        icon: selectedIcon,
-        color: selectedColor,
-        frequency,
-        notes: notes.trim(),
-        category,
-      });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.back();
-    } catch (e) {
-      Alert.alert("Error", "Failed to save habit.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = () => {
-    Alert.alert("Delete Habit", `Delete "${habit.name}"? All completion history will be lost.`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: async () => {
-          await removeHabit(id!);
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          router.back();
-        },
-      },
-    ]);
-  };
-
-  // Build 30-day calendar
-  const today = new Date();
-  const days30: { date: string; completed: boolean }[] = [];
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const dateStr = formatDate(d);
-    days30.push({
-      date: dateStr,
-      completed: completions.some((c) => c.completed_date === dateStr),
-    });
-  }
-
-  const topPadding = Platform.OS === "web" ? 67 : insets.top;
-  const bottomPadding = Platform.OS === "web" ? 34 : insets.bottom;
-
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
-        <Pressable onPress={() => router.back()} style={styles.closeBtn}>
-          <Ionicons name="close" size={24} color={colors.text} />
+      <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: challenge.color }]}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Ionicons name="arrow-back" size={24} color="#fff" />
         </Pressable>
-        <Text style={[styles.headerTitle, { color: colors.text, fontFamily: "Nunito_800ExtraBold" }]}>
-          Edit Habit
-        </Text>
-        <Pressable
-          onPress={handleSave}
-          disabled={saving}
-          style={[styles.saveBtn, { backgroundColor: Colors.primary, opacity: saving ? 0.6 : 1 }]}
-        >
-          <Text style={[styles.saveBtnText, { fontFamily: "Nunito_700Bold" }]}>
-            {saving ? "..." : "Save"}
-          </Text>
-        </Pressable>
+        <View style={styles.headerContent}>
+          <ChallengeIcon icon={challenge.icon} color="#fff" size={32} />
+          <View style={styles.headerText}>
+            <Text style={[styles.challengeTitle, { fontFamily: "Nunito_800ExtraBold" }]} numberOfLines={1}>
+              {challenge.title}
+            </Text>
+            <Text style={[styles.challengeDay, { fontFamily: "Nunito_400Regular" }]}>
+              Day {currentDay} of {challenge.duration_days}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.headerPct}>
+          <Text style={[styles.pctText, { fontFamily: "Nunito_800ExtraBold" }]}>{pct}%</Text>
+        </View>
       </View>
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + 32 }]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Stats */}
-        <View style={[styles.statsCard, { backgroundColor: selectedColor }]}>
-          <View style={styles.statRow}>
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { fontFamily: "Nunito_800ExtraBold" }]}>{streak}</Text>
-              <Text style={[styles.statLabel, { fontFamily: "Nunito_400Regular" }]}>Streak</Text>
-            </View>
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { fontFamily: "Nunito_800ExtraBold" }]}>{completions.length}</Text>
-              <Text style={[styles.statLabel, { fontFamily: "Nunito_400Regular" }]}>Last 30 Days</Text>
-            </View>
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { fontFamily: "Nunito_800ExtraBold" }]}>
-                {Math.round((completions.length / 30) * 100)}%
+        showsVerticalScrollIndicator={false}>
+        <Animated.View entering={FadeInDown.delay(0)}>
+          <View style={[styles.progressCard, { backgroundColor: colors.surface }]}>
+            <View style={styles.stageRow}>
+              <View style={[styles.stageDot, { backgroundColor: stage.color }]} />
+              <Text style={[styles.stageText, { color: stage.color, fontFamily: "Nunito_700Bold" }]}>
+                Stage: {stage.label}
               </Text>
-              <Text style={[styles.statLabel, { fontFamily: "Nunito_400Regular" }]}>Rate</Text>
+            </View>
+            <View style={[styles.progressBg, { backgroundColor: colors.border }]}>
+              <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: challenge.color }]} />
+            </View>
+            <View style={styles.progressStats}>
+              <View style={styles.progressStat}>
+                <Text style={[styles.progressNum, { color: challenge.color, fontFamily: "Nunito_800ExtraBold" }]}>
+                  {completedDays.length}
+                </Text>
+                <Text style={[styles.progressLabel, { color: colors.textSecondary, fontFamily: "Nunito_400Regular" }]}>
+                  Completed
+                </Text>
+              </View>
+              <View style={styles.progressStat}>
+                <Text style={[styles.progressNum, { color: challenge.color, fontFamily: "Nunito_800ExtraBold" }]}>
+                  {challenge.duration_days - completedDays.length}
+                </Text>
+                <Text style={[styles.progressLabel, { color: colors.textSecondary, fontFamily: "Nunito_400Regular" }]}>
+                  Remaining
+                </Text>
+              </View>
+              <View style={styles.progressStat}>
+                <Text style={[styles.progressNum, { color: challenge.color, fontFamily: "Nunito_800ExtraBold" }]}>
+                  {Math.max(0, challenge.duration_days - currentDay)}
+                </Text>
+                <Text style={[styles.progressLabel, { color: colors.textSecondary, fontFamily: "Nunito_400Regular" }]}>
+                  Days Left
+                </Text>
+              </View>
             </View>
           </View>
-        </View>
+        </Animated.View>
 
-        {/* 30-day calendar */}
-        <Text style={[styles.label, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>30-Day History</Text>
-        <View style={[styles.calCard, { backgroundColor: colors.surface }]}>
-          <View style={styles.calGrid}>
-            {days30.map((day, i) => (
-              <View
-                key={day.date}
-                style={[
-                  styles.calCell,
-                  { backgroundColor: day.completed ? selectedColor : colors.border },
-                  day.date === getTodayString() && { borderWidth: 2, borderColor: selectedColor },
-                ]}
-              />
-            ))}
-          </View>
-          <View style={styles.calLegend}>
-            <View style={[styles.calCell, { backgroundColor: colors.border }]} />
-            <Text style={[styles.calLegendText, { color: colors.textTertiary, fontFamily: "Nunito_400Regular" }]}>
-              Miss
-            </Text>
-            <View style={[styles.calCell, { backgroundColor: selectedColor }]} />
-            <Text style={[styles.calLegendText, { color: colors.textTertiary, fontFamily: "Nunito_400Regular" }]}>
-              Done
-            </Text>
-          </View>
-        </View>
-
-        {/* Name */}
-        <Text style={[styles.label, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>Name</Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          style={[styles.input, { backgroundColor: colors.surface, color: colors.text, fontFamily: "Nunito_400Regular" }]}
-        />
-
-        {/* Icon */}
-        <Text style={[styles.label, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>Icon</Text>
-        <View style={styles.iconGrid}>
-          {ICONS.map((icon) => (
-            <Pressable
-              key={icon.id}
-              onPress={() => setSelectedIcon(icon.id)}
-              style={[
-                styles.iconBtn,
-                selectedIcon === icon.id
-                  ? { backgroundColor: Colors.primary, borderColor: Colors.primary }
-                  : { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              {icon.set === "MaterialCommunityIcons" ? (
-                <MaterialCommunityIcons
-                  name={icon.name as keyof typeof MaterialCommunityIcons.glyphMap}
-                  size={22}
-                  color={selectedIcon === icon.id ? "#fff" : colors.textSecondary}
-                />
-              ) : (
-                <Ionicons
-                  name={icon.name as keyof typeof Ionicons.glyphMap}
-                  size={22}
-                  color={selectedIcon === icon.id ? "#fff" : colors.textSecondary}
-                />
-              )}
-            </Pressable>
-          ))}
-        </View>
-
-        {/* Color */}
-        <Text style={[styles.label, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>Color</Text>
-        <View style={styles.colorRow}>
-          {HABIT_COLORS.map((c) => (
-            <Pressable
-              key={c}
-              onPress={() => setSelectedColor(c)}
-              style={[
-                styles.colorDot,
-                { backgroundColor: c },
-                selectedColor === c && styles.colorDotSelected,
-              ]}
-            >
-              {selectedColor === c && <Ionicons name="checkmark" size={14} color="#fff" />}
-            </Pressable>
-          ))}
-        </View>
-
-        {/* Category */}
-        <Text style={[styles.label, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>Category</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 20 }}>
-          <View style={styles.categoryRow}>
-            {CATEGORIES.map((cat) => (
-              <Pressable
-                key={cat}
-                onPress={() => setCategory(cat)}
-                style={[
-                  styles.catChip,
-                  category === cat
-                    ? { backgroundColor: Colors.primary }
-                    : { backgroundColor: colors.surface },
-                ]}
-              >
-                <Text style={[styles.catText, { fontFamily: "Nunito_600SemiBold", color: category === cat ? "#fff" : colors.textSecondary }]}>
-                  {cat}
+        {todayTip && (
+          <Animated.View entering={FadeInDown.delay(60)}>
+            <View style={[styles.tipCard, { backgroundColor: challenge.color + "15", borderColor: challenge.color + "40" }]}>
+              <Ionicons name="bulb-outline" size={18} color={challenge.color} />
+              <div style={styles.tipContent}>
+                <Text style={[styles.tipTitle, { color: challenge.color, fontFamily: "Nunito_700Bold" }]}>
+                  Day {currentDay} Tip
                 </Text>
-              </Pressable>
-            ))}
+                <Text style={[styles.tipText, { color: colors.text, fontFamily: "Nunito_400Regular" }]}>
+                  {todayTip}
+                </Text>
+              </div>
+            </View>
+          </Animated.View> )}
+
+        <Animated.View entering={FadeInDown.delay(100)}>
+          <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>
+            Track Your Days
+          </Text>
+          <View style={styles.dayGrid}>
+            {Array.from({ length: 30 }, (_, i) => {
+              const day = i + 1;
+              const isCompleted = completedDays.includes(day);
+              const isPast = day <= currentDay;
+              const isToday = day === currentDay;
+
+              return (
+                <Pressable
+                  key={day}
+                  onPress={() => isPast ? handleToggleDay(day) : null}
+                  disabled={!isPast}
+                  style={[
+                    styles.dayCell,
+                    isCompleted
+                      ? { backgroundColor: challenge.color }
+                      : isPast
+                      ? { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }
+                      : { backgroundColor: colors.border + "50" },
+                    isToday && !isCompleted && { borderColor: challenge.color, borderWidth: 2 },]}>
+                  <Text
+                    style={[
+                      styles.dayCellText,
+                      { fontFamily: "Nunito_700Bold" },
+                      isCompleted
+                        ? { color: "#fff" }
+                        : isPast
+                        ? { color: colors.textSecondary }
+                        : { color: colors.textTertiary },]}>
+                    {day}
+                  </Text>
+                  {isCompleted && (
+                    <Ionicons name="checkmark" size={8} color="#fff" />)}
+                </Pressable>);})}
           </View>
-        </ScrollView>
-
-        {/* Notes */}
-        <Text style={[styles.label, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>Notes</Text>
-        <TextInput
-          value={notes}
-          onChangeText={setNotes}
-          multiline
-          numberOfLines={3}
-          style={[styles.input, styles.notesInput, { backgroundColor: colors.surface, color: colors.text, fontFamily: "Nunito_400Regular" }]}
-        />
-
-        {/* Delete */}
-        <Pressable
-          onPress={handleDelete}
-          style={[styles.deleteBtn, { backgroundColor: "#FF1744" + "15", borderColor: "#FF1744" }]}
-        >
-          <Ionicons name="trash-outline" size={18} color="#FF1744" />
-          <Text style={[styles.deleteBtnText, { fontFamily: "Nunito_700Bold" }]}>Delete Habit</Text>
-        </Pressable>
+        </Animated.View>
       </ScrollView>
     </View>
   );
@@ -326,69 +255,31 @@ export default function EditHabitScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  closeBtn: { padding: 4 },
-  headerTitle: { fontSize: 20 },
-  saveBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 },
-  saveBtnText: { color: "#fff", fontSize: 15 },
-  content: { paddingHorizontal: 16 },
-  statsCard: { borderRadius: 20, padding: 20, marginBottom: 24 },
-  statRow: { flexDirection: "row" },
-  statItem: { flex: 1, alignItems: "center" },
-  statValue: { fontSize: 28, color: "#fff" },
-  statLabel: { fontSize: 12, color: "rgba(255,255,255,0.85)", marginTop: 4 },
-  calCard: { borderRadius: 16, padding: 16, marginBottom: 24 },
-  calGrid: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginBottom: 10 },
-  calCell: { width: 14, height: 14, borderRadius: 3 },
-  calLegend: { flexDirection: "row", alignItems: "center", gap: 4 },
-  calLegendText: { fontSize: 11, marginRight: 8 },
-  label: { fontSize: 15, marginBottom: 10 },
-  input: { borderRadius: 14, padding: 14, fontSize: 16, marginBottom: 20 },
-  notesInput: { minHeight: 80, textAlignVertical: "top" },
-  iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 20 },
-  iconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
-  },
-  colorRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 20 },
-  colorDot: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  colorDotSelected: {
-    borderWidth: 3,
-    borderColor: "#fff",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  categoryRow: { flexDirection: "row", gap: 8, paddingRight: 16 },
-  catChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
-  catText: { fontSize: 13, textTransform: "capitalize" },
-  deleteBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    marginTop: 8,
-  },
-  deleteBtnText: { color: "#FF1744", fontSize: 15 },
+  header: { paddingHorizontal: 16, paddingBottom: 20 },
+  backBtn: { marginBottom: 12 },
+  headerContent: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerText: { flex: 1 },
+  challengeTitle: { fontSize: 20, color: "#fff" },
+  challengeDay: { fontSize: 14, color: "rgba(255,255,255,0.85)", marginTop: 2 },
+  headerPct: { alignItems: "center" },
+  pctText: { fontSize: 24, color: "#fff" },
+  content: { padding: 16 },
+  progressCard: { borderRadius: 20, padding: 18, marginBottom: 16 },
+  stageRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 },
+  stageDot: { width: 8, height: 8, borderRadius: 4 },
+  stageText: { fontSize: 14 },
+  progressBg: { height: 8, borderRadius: 4, overflow: "hidden", marginBottom: 16 },
+  progressFill: { height: 8, borderRadius: 4 },
+  progressStats: { flexDirection: "row" },
+  progressStat: { flex: 1, alignItems: "center" },
+  progressNum: { fontSize: 24 },
+  progressLabel: { fontSize: 12, marginTop: 2 },
+  tipCard: { flexDirection: "row", gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, marginBottom: 20 },
+  tipContent: { flex: 1 },
+  tipTitle: { fontSize: 13, marginBottom: 4 },
+  tipText: { fontSize: 14, lineHeight: 20 },
+  sectionTitle: { fontSize: 17, marginBottom: 14 },
+  dayGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 14 },
+  dayCell: { width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  dayCellText: { fontSize: 13 },
 });

@@ -1,21 +1,14 @@
 import express from "express";
-import type { Request, Response, NextFunction } from "express";
-import { registerRoutes } from "./routes";
+import { registerRoutes } from "./routes.js";
 import * as fs from "fs";
 import * as path from "path";
 
 const app = express();
 const log = console.log;
 
-declare module "http" {
-  interface IncomingMessage {
-    rawBody: unknown;
-  }
-}
-
-function setupCors(app: express.Application) {
+function setupCors(app) {
   app.use((req, res, next) => {
-    const origins = new Set<string>();
+    const origins = new Set();
 
     if (process.env.REPLIT_DEV_DOMAIN) {
       origins.add(`https://${process.env.REPLIT_DEV_DOMAIN}`);
@@ -23,13 +16,11 @@ function setupCors(app: express.Application) {
 
     if (process.env.REPLIT_DOMAINS) {
       process.env.REPLIT_DOMAINS.split(",").forEach((d) => {
-        origins.add(`https://${d.trim()}`);
-      });
+        origins.add(`https://${d.trim()}`);});
     }
 
     const origin = req.header("origin");
 
-    // Allow localhost origins for Expo web development (any port)
     const isLocalhost =
       origin?.startsWith("http://localhost:") ||
       origin?.startsWith("http://127.0.0.1:");
@@ -38,8 +29,7 @@ function setupCors(app: express.Application) {
       res.header("Access-Control-Allow-Origin", origin);
       res.header(
         "Access-Control-Allow-Methods",
-        "GET, POST, PUT, DELETE, OPTIONS",
-      );
+        "GET, POST, PUT, DELETE, OPTIONS",);
       res.header("Access-Control-Allow-Headers", "Content-Type");
       res.header("Access-Control-Allow-Credentials", "true");
     }
@@ -47,34 +37,29 @@ function setupCors(app: express.Application) {
     if (req.method === "OPTIONS") {
       return res.sendStatus(200);
     }
-
     next();
   });
 }
 
-function setupBodyParsing(app: express.Application) {
+function setupBodyParsing(app) {
   app.use(
     express.json({
       verify: (req, _res, buf) => {
-        req.rawBody = buf;
-      },
-    }),
+        req.rawBody = buf;},}),
   );
-
   app.use(express.urlencoded({ extended: false }));
 }
 
-function setupRequestLogging(app: express.Application) {
+function setupRequestLogging(app) {
   app.use((req, res, next) => {
     const start = Date.now();
     const path = req.path;
-    let capturedJsonResponse: Record<string, unknown> | undefined = undefined;
+    let capturedJsonResponse = undefined;
 
     const originalResJson = res.json;
     res.json = function (bodyJson, ...args) {
       capturedJsonResponse = bodyJson;
-      return originalResJson.apply(res, [bodyJson, ...args]);
-    };
+      return originalResJson.apply(res, [bodyJson, ...args]);};
 
     res.on("finish", () => {
       if (!path.startsWith("/api")) return;
@@ -83,12 +68,10 @@ function setupRequestLogging(app: express.Application) {
 
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
-      }
+        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;}
 
       if (logLine.length > 80) {
-        logLine = logLine.slice(0, 79) + "…";
-      }
+        logLine = logLine.slice(0, 79) + "…";}
 
       log(logLine);
     });
@@ -97,7 +80,7 @@ function setupRequestLogging(app: express.Application) {
   });
 }
 
-function getAppName(): string {
+function getAppName() {
   try {
     const appJsonPath = path.resolve(process.cwd(), "app.json");
     const appJsonContent = fs.readFileSync(appJsonPath, "utf-8");
@@ -108,7 +91,7 @@ function getAppName(): string {
   }
 }
 
-function serveExpoManifest(platform: string, res: Response) {
+function serveExpoManifest(platform, res) {
   const manifestPath = path.resolve(
     process.cwd(),
     "static-build",
@@ -130,26 +113,13 @@ function serveExpoManifest(platform: string, res: Response) {
   res.send(manifest);
 }
 
-function serveLandingPage({
-  req,
-  res,
-  landingPageTemplate,
-  appName,
-}: {
-  req: Request;
-  res: Response;
-  landingPageTemplate: string;
-  appName: string;
-}) {
+function serveLandingPage({ req, res, landingPageTemplate, appName }) {
   const forwardedProto = req.header("x-forwarded-proto");
   const protocol = forwardedProto || req.protocol || "https";
   const forwardedHost = req.header("x-forwarded-host");
   const host = forwardedHost || req.get("host");
   const baseUrl = `${protocol}://${host}`;
   const expsUrl = `${host}`;
-
-  log(`baseUrl`, baseUrl);
-  log(`expsUrl`, expsUrl);
 
   const html = landingPageTemplate
     .replace(/BASE_URL_PLACEHOLDER/g, baseUrl)
@@ -160,19 +130,16 @@ function serveLandingPage({
   res.status(200).send(html);
 }
 
-function configureExpoAndLanding(app: express.Application) {
+function configureExpoAndLanding(app) {
   const templatePath = path.resolve(
     process.cwd(),
     "server",
     "templates",
-    "landing-page.html",
-  );
+    "landing-page.html",);
   const landingPageTemplate = fs.readFileSync(templatePath, "utf-8");
   const appName = getAppName();
 
-  log("Serving static Expo files with dynamic manifest routing");
-
-  app.use((req: Request, res: Response, next: NextFunction) => {
+  app.use((req, res, next) => {
     if (req.path.startsWith("/api")) {
       return next();
     }
@@ -191,8 +158,7 @@ function configureExpoAndLanding(app: express.Application) {
         req,
         res,
         landingPageTemplate,
-        appName,
-      });
+        appName,});
     }
 
     next();
@@ -200,20 +166,12 @@ function configureExpoAndLanding(app: express.Application) {
 
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets")));
   app.use(express.static(path.resolve(process.cwd(), "static-build")));
-
-  log("Expo routing: Checking expo-platform header on / and /manifest");
 }
 
-function setupErrorHandler(app: express.Application) {
-  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
-    const error = err as {
-      status?: number;
-      statusCode?: number;
-      message?: string;
-    };
-
-    const status = error.status || error.statusCode || 500;
-    const message = error.message || "Internal Server Error";
+function setupErrorHandler(app) {
+  app.use((err, _req, res, next) => {
+    const status = err.status || err.statusCode || 500;
+    const message = err.message || "Internal Server Error";
 
     console.error("Internal Server Error:", err);
 

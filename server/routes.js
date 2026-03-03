@@ -1,9 +1,7 @@
-import type { Express } from "express";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 
-export async function registerRoutes(app: Express): Promise<Server> {
+export async function registerRoutes(app) {
   // put application routes here
-  // prefix all routes with /api
 
   const httpServer = createServer(app);
 

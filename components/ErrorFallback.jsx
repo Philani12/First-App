@@ -13,12 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 
-export type ErrorFallbackProps = {
-  error: Error;
-  resetError: () => void;
-};
-
-export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
+export function ErrorFallback({ error, resetError }) {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const insets = useSafeAreaInsets();
@@ -29,8 +24,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
     text: isDark ? "#FFFFFF" : "#000000",
     textSecondary: isDark ? "rgba(255, 255, 255, 0.7)" : "rgba(0, 0, 0, 0.7)",
     link: "#007AFF",
-    buttonText: "#FFFFFF",
-  };
+    buttonText: "#FFFFFF"};
 
   const [isModalVisible, setIsModalVisible] = useState(false);
 
@@ -39,23 +33,18 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
       await reloadAppAsync();
     } catch (restartError) {
       console.error("Failed to restart app:", restartError);
-      resetError();
-    }
-  };
+      resetError();}};
 
-  const formatErrorDetails = (): string => {
+  const formatErrorDetails = () => {
     let details = `Error: ${error.message}\n\n`;
     if (error.stack) {
-      details += `Stack Trace:\n${error.stack}`;
-    }
-    return details;
-  };
+      details += `Stack Trace:\n${error.stack}`;}
+    return details;};
 
   const monoFont = Platform.select({
     ios: "Menlo",
     android: "monospace",
-    default: "monospace",
-  });
+    default: "monospace",});
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -70,9 +59,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
               top: insets.top + 16,
               backgroundColor: theme.backgroundSecondary,
               opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
+            },]}>
           <Feather name="alert-circle" size={20} color={theme.text} />
         </Pressable>
       ) : null}
@@ -89,14 +76,10 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
         <Pressable
           onPress={handleRestart}
           style={({ pressed }) => [
-            styles.button,
-            {
+            styles.button,{
               backgroundColor: theme.link,
               opacity: pressed ? 0.9 : 1,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-            },
-          ]}
-        >
+              transform: [{ scale: pressed ? 0.98 : 1 }],}]}>
           <Text style={[styles.buttonText, { color: theme.buttonText }]}>
             Try Again
           </Text>
@@ -108,37 +91,27 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           visible={isModalVisible}
           animationType="slide"
           transparent={true}
-          onRequestClose={() => setIsModalVisible(false)}
-        >
+          onRequestClose={() => setIsModalVisible(false)}>
           <View style={styles.modalOverlay}>
             <View
               style={[
                 styles.modalContainer,
-                { backgroundColor: theme.background },
-              ]}
-            >
+                { backgroundColor: theme.background },]}>
               <View
                 style={[
-                  styles.modalHeader,
-                  {
+                  styles.modalHeader,{
                     borderBottomColor: isDark
                       ? "rgba(255, 255, 255, 0.1)"
-                      : "rgba(0, 0, 0, 0.1)",
-                  },
-                ]}
-              >
+                      : "rgba(0, 0, 0, 0.1)",},]}>
                 <Text style={[styles.modalTitle, { color: theme.text }]}>
                   Error Details
                 </Text>
                 <Pressable
                   onPress={() => setIsModalVisible(false)}
-                  accessibilityLabel="Close error details"
-                  accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.closeButton,
                     { opacity: pressed ? 0.6 : 1 },
-                  ]}
-                >
+                  ]}>
                   <Feather name="x" size={24} color={theme.text} />
                 </Pressable>
               </View>
@@ -147,26 +120,16 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                 style={styles.modalScrollView}
                 contentContainerStyle={[
                   styles.modalScrollContent,
-                  { paddingBottom: insets.bottom + 16 },
-                ]}
-                showsVerticalScrollIndicator
-              >
+                  { paddingBottom: insets.bottom + 16 },]}>
                 <View
                   style={[
                     styles.errorContainer,
-                    { backgroundColor: theme.backgroundSecondary },
-                  ]}
-                >
+                    { backgroundColor: theme.backgroundSecondary }]}>
                   <Text
                     style={[
-                      styles.errorText,
-                      {
+                      styles.errorText,{
                         color: theme.text,
-                        fontFamily: monoFont,
-                      },
-                    ]}
-                    selectable
-                  >
+                        fontFa},]}selectable>
                     {formatErrorDetails()}
                   </Text>
                 </View>
@@ -222,13 +185,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 24,
     minWidth: 200,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
     elevation: 3,
   },
   buttonText: {

@@ -19,12 +19,10 @@ import {
   getChallengeEnrollments,
   getChallengeCompletions,
   toggleChallengeDay,
-  Challenge,
-  ChallengeEnrollment,
 } from "@/lib/database";
 
-function ChallengeIcon({ icon, color, size = 20 }: { icon: string; color: string; size?: number }) {
-  const iconMap: Record<string, { set: "Ionicons" | "MaterialCommunityIcons"; name: string }> = {
+function ChallengeIcon({ icon, color, size = 20 }) {
+  const iconMap = {
     fitness: { set: "Ionicons", name: "fitness-outline" },
     water: { set: "Ionicons", name: "water-outline" },
     book: { set: "Ionicons", name: "book-outline" },
@@ -35,63 +33,59 @@ function ChallengeIcon({ icon, color, size = 20 }: { icon: string; color: string
     walk: { set: "MaterialCommunityIcons", name: "walk" },
     edit: { set: "Ionicons", name: "pencil-outline" },
     "phone-off": { set: "MaterialCommunityIcons", name: "cellphone-off" },
-    trophy: { set: "Ionicons", name: "trophy-outline" },
-  };
+    trophy: { set: "Ionicons", name: "trophy-outline" },};
   const info = iconMap[icon] ?? { set: "Ionicons", name: "trophy-outline" };
+  
   if (info.set === "MaterialCommunityIcons") {
     return (
       <MaterialCommunityIcons
-        name={info.name as keyof typeof MaterialCommunityIcons.glyphMap}
+        name={info.name}
         size={size}
         color={color}
       />
     );
   }
-  return <Ionicons name={info.name as keyof typeof Ionicons.glyphMap} size={size} color={color} />;
-}
+  return <Ionicons name={info.name} size={size} color={color} />;}
 
-function getStage(day: number): { label: string; color: string; emoji: string } {
+function getStage(day) {
   if (day <= 10) return { label: "Initiation", color: "#FB8C00", emoji: "🌱" };
   if (day <= 21) return { label: "Consistency", color: "#1E88E5", emoji: "💪" };
-  return { label: "Maintenance", color: "#43A047", emoji: "🏆" };
-}
+  return { label: "Maintenance", color: "#43A047", emoji: "🏆" };}
 
 export default function ChallengeDetailScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id } = useLocalSearchParams();
 
-  const [enrollment, setEnrollment] = useState<ChallengeEnrollment | null>(null);
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
-  const [completedDays, setCompletedDays] = useState<number[]>([]);
+  const [enrollment, setEnrollment] = useState(null);
+  const [challenge, setChallenge] = useState(null);
+  const [completedDays, setCompletedDays] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async () => {
     const [enrollments, challenges] = await Promise.all([
       getChallengeEnrollments(),
-      getAllChallenges(),
-    ]);
+      getAllChallenges()]);
     const e = enrollments.find((x) => x.id === id);
-    if (!e) { setLoading(false); return; }
+    if (!e) {
+      setLoading(false);
+      return;}
     const c = challenges.find((x) => x.id === e.challenge_id);
     setEnrollment(e);
     setChallenge(c ?? null);
-    const completed = await getChallengeCompletions(id!);
+    const completed = await getChallengeCompletions(id);
     setCompletedDays(completed);
-    setLoading(false);
-  }, [id]);
+    setLoading(false);}, [id]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadData();}, [loadData]);
 
-  const handleToggleDay = async (dayNum: number) => {
+  const handleToggleDay = async (dayNum) => {
     if (!enrollment) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await toggleChallengeDay(enrollment.id, dayNum);
     const updated = await getChallengeCompletions(enrollment.id);
-    setCompletedDays(updated);
-  };
+    setCompletedDays(updated);};
 
   const today = new Date();
   const startDate = enrollment ? new Date(enrollment.start_date + "T00:00:00") : new Date();
@@ -111,9 +105,7 @@ export default function ChallengeDetailScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }]}>
         <Text style={{ color: colors.textSecondary, fontFamily: "Nunito_400Regular" }}>Loading...</Text>
-      </View>
-    );
-  }
+      </View>);}
 
   if (!enrollment || !challenge) {
     return (
@@ -122,13 +114,10 @@ export default function ChallengeDetailScreen() {
         <Pressable onPress={() => router.back()}>
           <Text style={{ color: Colors.primary, fontFamily: "Nunito_600SemiBold", marginTop: 12 }}>Go back</Text>
         </Pressable>
-      </View>
-    );
-  }
+      </View>);}
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
       <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: challenge.color }]}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color="#fff" />
@@ -151,9 +140,7 @@ export default function ChallengeDetailScreen() {
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + 32 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Progress */}
+        showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInDown.delay(0)}>
           <View style={[styles.progressCard, { backgroundColor: colors.surface }]}>
             <View style={styles.stageRow}>
@@ -194,7 +181,6 @@ export default function ChallengeDetailScreen() {
           </View>
         </Animated.View>
 
-        {/* Today's Tip */}
         {todayTip && (
           <Animated.View entering={FadeInDown.delay(60)}>
             <View style={[styles.tipCard, { backgroundColor: challenge.color + "15", borderColor: challenge.color + "40" }]}>
@@ -208,10 +194,8 @@ export default function ChallengeDetailScreen() {
                 </Text>
               </View>
             </View>
-          </Animated.View>
-        )}
+          </Animated.View>)}
 
-        {/* Day Grid */}
         <Animated.View entering={FadeInDown.delay(100)}>
           <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>
             Track Your Days
@@ -222,11 +206,6 @@ export default function ChallengeDetailScreen() {
               const isCompleted = completedDays.includes(day);
               const isPast = day <= currentDay;
               const isToday = day === currentDay;
-              const getStageColor = () => {
-                if (day <= 10) return "#FB8C00";
-                if (day <= 21) return "#1E88E5";
-                return "#43A047";
-              };
 
               return (
                 <Pressable
@@ -240,22 +219,16 @@ export default function ChallengeDetailScreen() {
                       : isPast
                       ? { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }
                       : { backgroundColor: colors.border + "50" },
-                    isToday && !isCompleted && { borderColor: challenge.color, borderWidth: 2 },
-                  ]}
+                    isToday && !isCompleted && { borderColor: challenge.color, borderWidth: 2 },]}
                 >
-                  <Text
-                    style={[
+                  <Text style={[
                       styles.dayCellText,
                       { fontFamily: "Nunito_700Bold" },
                       isCompleted
                         ? { color: "#fff" }
                         : isPast
                         ? { color: colors.textSecondary }
-                        : { color: colors.textTertiary },
-                    ]}
-                  >
-                    {day}
-                  </Text>
+                        : { color: colors.textTertiary },]}>{day}</Text>
                   {isCompleted && (
                     <Ionicons name="checkmark" size={8} color="#fff" />
                   )}
@@ -263,124 +236,9 @@ export default function ChallengeDetailScreen() {
               );
             })}
           </View>
-
-          {/* Stage Legend */}
-          <View style={styles.stageLegend}>
-            {[
-              { label: "Initiation 1–10", color: "#FB8C00" },
-              { label: "Consistency 11–21", color: "#1E88E5" },
-              { label: "Maintenance 22–30", color: "#43A047" },
-            ].map((s) => (
-              <View key={s.label} style={styles.stageLegendItem}>
-                <View style={[styles.stageLegendDot, { backgroundColor: s.color }]} />
-                <Text style={[styles.stageLegendText, { color: colors.textSecondary, fontFamily: "Nunito_400Regular" }]}>
-                  {s.label}
-                </Text>
-              </View>
-            ))}
-          </View>
         </Animated.View>
-
-        {/* Today Check-in */}
-        <Animated.View entering={FadeInDown.delay(160)}>
-          <Pressable
-            onPress={() => handleToggleDay(currentDay)}
-            style={[
-              styles.checkinBtn,
-              {
-                backgroundColor: completedDays.includes(currentDay) ? "#4CAF50" : challenge.color,
-              },
-            ]}
-          >
-            <Ionicons
-              name={completedDays.includes(currentDay) ? "checkmark-circle" : "radio-button-off"}
-              size={24}
-              color="#fff"
-            />
-            <Text style={[styles.checkinText, { fontFamily: "Nunito_800ExtraBold" }]}>
-              {completedDays.includes(currentDay)
-                ? "Day Complete!"
-                : `Mark Day ${currentDay} Done`}
-            </Text>
-          </Pressable>
-        </Animated.View>
-
-        {/* Description */}
-        <Animated.View entering={FadeInDown.delay(200)}>
-          <View style={[styles.descCard, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.descTitle, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>
-              About This Challenge
-            </Text>
-            <Text style={[styles.descText, { color: colors.textSecondary, fontFamily: "Nunito_400Regular" }]}>
-              {challenge.description}
-            </Text>
-          </View>
-        </Animated.View>
+        
       </ScrollView>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    paddingHorizontal: 16,
-    paddingBottom: 20,
-  },
-  backBtn: { marginBottom: 12 },
-  headerContent: { flexDirection: "row", alignItems: "center", gap: 12 },
-  headerText: { flex: 1 },
-  challengeTitle: { fontSize: 20, color: "#fff" },
-  challengeDay: { fontSize: 14, color: "rgba(255,255,255,0.85)", marginTop: 2 },
-  headerPct: { alignItems: "center" },
-  pctText: { fontSize: 24, color: "#fff" },
-  content: { padding: 16 },
-  progressCard: { borderRadius: 20, padding: 18, marginBottom: 16 },
-  stageRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 },
-  stageDot: { width: 8, height: 8, borderRadius: 4 },
-  stageText: { fontSize: 14 },
-  progressBg: { height: 8, borderRadius: 4, overflow: "hidden", marginBottom: 16 },
-  progressFill: { height: 8, borderRadius: 4 },
-  progressStats: { flexDirection: "row" },
-  progressStat: { flex: 1, alignItems: "center" },
-  progressNum: { fontSize: 24 },
-  progressLabel: { fontSize: 12, marginTop: 2 },
-  tipCard: {
-    flexDirection: "row",
-    gap: 10,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 20,
-  },
-  tipContent: { flex: 1 },
-  tipTitle: { fontSize: 13, marginBottom: 4 },
-  tipText: { fontSize: 14, lineHeight: 20 },
-  sectionTitle: { fontSize: 17, marginBottom: 14 },
-  dayGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 14 },
-  dayCell: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dayCellText: { fontSize: 13 },
-  stageLegend: { gap: 4, marginBottom: 20 },
-  stageLegendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  stageLegendDot: { width: 8, height: 8, borderRadius: 4 },
-  stageLegendText: { fontSize: 12 },
-  checkinBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    paddingVertical: 18,
-    borderRadius: 18,
-    marginBottom: 20,
-  },
-  checkinText: { color: "#fff", fontSize: 18 },
-  descCard: { borderRadius: 16, padding: 16 },
-  descTitle: { fontSize: 16, marginBottom: 8 },
-  descText: { fontSize: 14, lineHeight: 22 },
-});

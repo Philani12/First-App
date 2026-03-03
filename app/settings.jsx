@@ -18,27 +18,12 @@ import { useTheme } from "@/context/ThemeContext";
 import { Colors } from "@/constants/colors";
 import { getDatabase } from "@/lib/database";
 
-type ThemeOption = "system" | "light" | "dark";
-
-function SettingRow({
-  icon,
-  label,
-  subtitle,
-  onPress,
-  right,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  subtitle?: string;
-  onPress?: () => void;
-  right?: React.ReactNode;
-}) {
+function SettingRow({ icon, label, subtitle, onPress, right }) {
   const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.settingRow, { backgroundColor: colors.surface }]}
-    >
+      style={[styles.settingRow, { backgroundColor: colors.surface }]}>
       <View style={[styles.settingIcon, { backgroundColor: Colors.primary + "20" }]}>
         <Ionicons name={icon} size={18} color={Colors.primary} />
       </View>
@@ -59,16 +44,15 @@ function SettingRow({
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const { colors, isDark, themeMode, setThemeMode } = useTheme();
+  const { colors, themeMode, setThemeMode } = useTheme();
   const [notifEnabled, setNotifEnabled] = useState(false);
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
   const bottomPadding = Platform.OS === "web" ? 34 : insets.bottom;
 
-  const handleTheme = (mode: ThemeOption) => {
+  const handleTheme = (mode) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setThemeMode(mode);
-  };
+    setThemeMode(mode); };
 
   const handleClearData = () => {
     Alert.alert(
@@ -82,6 +66,7 @@ export default function SettingsScreen() {
           onPress: async () => {
             try {
               const db = await getDatabase();
+              // Executing raw SQL to reset the app state
               await db.execAsync(`
                 DELETE FROM habit_completions;
                 DELETE FROM challenge_completions;
@@ -95,19 +80,17 @@ export default function SettingsScreen() {
               Alert.alert("Done", "All data has been cleared.");
               router.back();
             } catch (e) {
-              Alert.alert("Error", "Failed to clear data.");
-            }
+              Alert.alert("Error", "Failed to clear data.");}
           },
         },
       ]
     );
   };
 
-  const themeOptions: { mode: ThemeOption; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  const themeOptions = [
     { mode: "light", label: "Light", icon: "sunny-outline" },
     { mode: "dark", label: "Dark", icon: "moon-outline" },
-    { mode: "system", label: "System", icon: "phone-portrait-outline" },
-  ];
+    { mode: "system", label: "System", icon: "phone-portrait-outline" },];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -123,9 +106,7 @@ export default function SettingsScreen() {
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + 40 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Appearance */}
+        showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInDown.delay(0)}>
           <Text style={[styles.section, { color: colors.textSecondary, fontFamily: "Nunito_700Bold" }]}>
             APPEARANCE
@@ -144,21 +125,15 @@ export default function SettingsScreen() {
                     {
                       backgroundColor:
                         themeMode === opt.mode ? Colors.primary : colors.background,
-                    },
-                  ]}
-                >
+                    },]}>
                   <Ionicons
                     name={opt.icon}
                     size={20}
-                    color={themeMode === opt.mode ? "#fff" : colors.textSecondary}
-                  />
+                    color={themeMode === opt.mode ? "#fff" : colors.textSecondary}/>
                   <Text
                     style={[
                       styles.themeBtnText,
-                      { fontFamily: "Nunito_600SemiBold" },
-                      { color: themeMode === opt.mode ? "#fff" : colors.textSecondary },
-                    ]}
-                  >
+                      { color: themeMode === opt.mode ? "#fff" : colors.textSecondary, fontFamily: "Nunito_600SemiBold" },]}>
                     {opt.label}
                   </Text>
                 </Pressable>
@@ -167,7 +142,6 @@ export default function SettingsScreen() {
           </View>
         </Animated.View>
 
-        {/* Notifications */}
         <Animated.View entering={FadeInDown.delay(60)}>
           <Text style={[styles.section, { color: colors.textSecondary, fontFamily: "Nunito_700Bold" }]}>
             NOTIFICATIONS
@@ -182,56 +156,19 @@ export default function SettingsScreen() {
                 value={notifEnabled}
                 onValueChange={(v) => {
                   setNotifEnabled(v);
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                }}
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);}}
                 trackColor={{ false: colors.border, true: Colors.primary }}
-                thumbColor="#fff"
-              />
-            }
-          />
+                thumbColor="#fff"/>
+            }/>
         </Animated.View>
 
-        {/* About */}
-        <Animated.View entering={FadeInDown.delay(100)}>
-          <Text style={[styles.section, { color: colors.textSecondary, fontFamily: "Nunito_700Bold" }]}>
-            ABOUT
-          </Text>
-          <SettingRow
-            icon="information-circle-outline"
-            label="App Info"
-            subtitle="HabitFlow v1.0.0"
-            onPress={() => {}}
-            right={<Text style={[styles.version, { color: colors.textTertiary, fontFamily: "Nunito_400Regular" }]}>v1.0.0</Text>}
-          />
-          <SettingRow
-            icon="lock-closed-outline"
-            label="Privacy"
-            subtitle="100% offline — no data leaves your device"
-            onPress={() => {}}
-            right={null}
-          />
-          <SettingRow
-            icon="wifi-outline"
-            label="Offline Mode"
-            subtitle="App works fully without internet"
-            onPress={() => {}}
-            right={
-              <View style={[styles.offlineBadge, { backgroundColor: "#4CAF50" + "20" }]}>
-                <Text style={[styles.offlineText, { fontFamily: "Nunito_600SemiBold" }]}>Always On</Text>
-              </View>
-            }
-          />
-        </Animated.View>
-
-        {/* Data */}
         <Animated.View entering={FadeInDown.delay(140)}>
           <Text style={[styles.section, { color: colors.textSecondary, fontFamily: "Nunito_700Bold" }]}>
             DATA
           </Text>
           <Pressable
             onPress={handleClearData}
-            style={[styles.dangerBtn, { borderColor: "#FF1744", backgroundColor: "#FF1744" + "10" }]}
-          >
+            style={[styles.dangerBtn, { borderColor: "#FF1744", backgroundColor: "#FF1744" + "10" }]}>
             <Ionicons name="trash-outline" size={18} color="#FF1744" />
             <Text style={[styles.dangerText, { fontFamily: "Nunito_700Bold" }]}>
               Clear All Data
@@ -239,7 +176,6 @@ export default function SettingsScreen() {
           </Pressable>
         </Animated.View>
 
-        {/* App Branding */}
         <Animated.View entering={FadeInDown.delay(180)} style={styles.branding}>
           <View style={[styles.brandIcon, { backgroundColor: Colors.primary }]}>
             <Ionicons name="checkmark-circle" size={28} color="#fff" />
@@ -249,9 +185,6 @@ export default function SettingsScreen() {
           </Text>
           <Text style={[styles.brandTagline, { color: colors.textSecondary, fontFamily: "Nunito_400Regular" }]}>
             Build better habits, one day at a time.
-          </Text>
-          <Text style={[styles.brandNote, { color: colors.textTertiary, fontFamily: "Nunito_400Regular" }]}>
-            100% offline · No ads · No tracking
           </Text>
         </Animated.View>
       </ScrollView>
@@ -290,7 +223,6 @@ const styles = StyleSheet.create({
   settingContent: { flex: 1 },
   settingLabel: { fontSize: 15 },
   settingSubtitle: { fontSize: 12, marginTop: 2 },
-  version: { fontSize: 13 },
   themeCard: { borderRadius: 16, padding: 16, marginBottom: 16 },
   themeTitle: { fontSize: 15, marginBottom: 12 },
   themeRow: { flexDirection: "row", gap: 8 },
@@ -302,8 +234,6 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   themeBtnText: { fontSize: 12 },
-  offlineBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  offlineText: { fontSize: 12, color: "#4CAF50" },
   dangerBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -315,11 +245,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   dangerText: { color: "#FF1744", fontSize: 15 },
-  branding: {
-    alignItems: "center",
-    paddingVertical: 24,
-    gap: 8,
-  },
+  branding: { alignItems: "center", paddingVertical: 24, gap: 8 },
   brandIcon: {
     width: 60,
     height: 60,
@@ -330,5 +256,4 @@ const styles = StyleSheet.create({
   },
   brandName: { fontSize: 22 },
   brandTagline: { fontSize: 14, textAlign: "center" },
-  brandNote: { fontSize: 12, textAlign: "center", marginTop: 4 },
 });

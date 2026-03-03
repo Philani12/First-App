@@ -52,7 +52,7 @@ export const HABIT_COLORS = [
   "#F4511E", "#FB8C00", "#FDD835", "#6D4C41",
 ];
 
-export const CATEGORY_COLORS: Record<string, string> = {
+export const CATEGORY_COLORS = {
   health: "#43A047",
   fitness: "#E53935",
   mind: "#8E24AA",
