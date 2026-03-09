@@ -226,4 +226,94 @@ export default function StatsScreen() {
     </ScrollView>
   );
 }
-// Styles remain unchanged
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  content: { paddingHorizontal: 16 },
+  headerTitle: { fontSize: 28, marginBottom: 20 },
+  overviewGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginBottom: 16,
+  },
+  overviewCard: {
+    width: "47.5%",
+    borderRadius: 18,
+    padding: 16,
+    alignItems: "center",
+  },
+  overviewValue: { fontSize: 32 },
+  overviewLabel: { fontSize: 12, textAlign: "center", marginTop: 2 },
+  card: { borderRadius: 20, padding: 18, marginBottom: 16 },
+  cardTitle: { fontSize: 17, marginBottom: 16 },
+  chartHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  periodRow: {
+    flexDirection: "row",
+    borderRadius: 10,
+    padding: 2,
+    gap: 2,
+  },
+  periodBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  periodText: { fontSize: 12 },
+  barChart: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    height: 120,
+    gap: 4,
+  },
+  barCol: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-end",
+  },
+  barTrack: {
+    flex: 1,
+    width: "100%",
+    justifyContent: "flex-end",
+    maxWidth: 24,
+  },
+  bar: { width: "100%", borderRadius: 4, minHeight: 0 },
+  barX: { fontSize: 10, marginTop: 6 },
+  heatmap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 2,
+    marginBottom: 10,
+  },
+  heatmapLegend: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    justifyContent: "flex-end",
+  },
+  legendText: { fontSize: 11 },
+  focusStatsRow: { flexDirection: "row", alignItems: "center" },
+  focusStat: { flex: 1, alignItems: "center" },
+  focusValue: { fontSize: 28 },
+  focusLabel: { fontSize: 12, marginTop: 4 },
+  focusDivider: { width: 1, height: 48 },
+  sectionTitle: { fontSize: 17, marginBottom: 14 },
+  badgesGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  badge: {
+    width: "30.5%",
+    borderRadius: 16,
+    padding: 14,
+    alignItems: "center",
+    gap: 6,
+  },
+  badgeLabel: { fontSize: 11, textAlign: "center" },
+  badgeDays: { fontSize: 10 },
+});

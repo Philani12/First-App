@@ -197,14 +197,14 @@ export default function ChallengeDetailScreen() {
           <Animated.View entering={FadeInDown.delay(60)}>
             <View style={[styles.tipCard, { backgroundColor: challenge.color + "15", borderColor: challenge.color + "40" }]}>
               <Ionicons name="bulb-outline" size={18} color={challenge.color} />
-              <div style={styles.tipContent}>
+              <View style={styles.tipContent}>
                 <Text style={[styles.tipTitle, { color: challenge.color, fontFamily: "Nunito_700Bold" }]}>
                   Day {currentDay} Tip
                 </Text>
                 <Text style={[styles.tipText, { color: colors.text, fontFamily: "Nunito_400Regular" }]}>
                   {todayTip}
                 </Text>
-              </div>
+              </View>
             </View>
           </Animated.View> )}
 

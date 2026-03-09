@@ -357,7 +357,7 @@ export default function FocusScreen() {
           <Text style={[styles.statsTitle, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>
             Focus Stats
           </Text>
-          <div style={styles.statsRow}>
+          <View style={styles.statsRow}>
             <View style={styles.statItem}>
               <Text style={[styles.statValue, { color: modeColor, fontFamily: "Nunito_800ExtraBold" }]}>
                 {stats.today_sessions}
@@ -384,7 +384,7 @@ export default function FocusScreen() {
                 Minutes
               </Text>
             </View>
-          </div>
+          </View>
         </View>
       </Animated.View>
 

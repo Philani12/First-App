@@ -316,7 +316,6 @@ export default function HomeScreen() {
     </ScrollView>
   );
 }
-// Styles remain same as provided...
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingHorizontal: 16 },

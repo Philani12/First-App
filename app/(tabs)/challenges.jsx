@@ -58,25 +58,30 @@ function getStage(daysCompleted) {
 
 function ActiveChallengeCard({ enrollment, challenge, onPress }) {
   const { colors } = useTheme();
-  const daysCompleted = enrollment.daysCompleted ?? 0;
-  const pct = Math.round((daysCompleted / challenge.duration_days) * 100);
+  const safeEnrollment = enrollment ?? {};
+  const safeChallenge = challenge ?? {};
+  const daysCompleted = Number(safeEnrollment.daysCompleted) || 0;
+  const challengeDuration = Number(safeChallenge.duration_days) || 30;
+  const pct = Math.round((daysCompleted / challengeDuration) * 100);
   const stage = getStage(daysCompleted);
 
   const today = new Date();
-  const startDate = new Date(enrollment.start_date + "T00:00:00");
+  const startDate = safeEnrollment.start_date
+    ? new Date(`${safeEnrollment.start_date}T00:00:00`)
+    : today;
   const diffMs = today.getTime() - startDate.getTime();
   const dayNumber = Math.min(Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1, 30);
 
   return (
     <Pressable onPress={onPress} style={[styles.activeCard, { backgroundColor: colors.surface }]}>
-      <View style={[styles.activeCardHeader, { backgroundColor: challenge.color }]}>
-        <ChallengeIcon icon={challenge.icon} color="#fff" size={28} />
+      <View style={[styles.activeCardHeader, { backgroundColor: safeChallenge.color ?? Colors.primary }]}> 
+        <ChallengeIcon icon={safeChallenge.icon} color="#fff" size={28} />
         <View style={styles.activeCardHeaderText}>
           <Text style={[styles.activeCardTitle, { fontFamily: "Nunito_700Bold" }]} numberOfLines={1}>
-            {challenge.title}
+            {safeChallenge.title ?? "Challenge"}
           </Text>
           <Text style={[styles.activeCardDay, { fontFamily: "Nunito_400Regular" }]}>
-            Day {dayNumber} of {challenge.duration_days}
+            Day {dayNumber} of {challengeDuration}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.7)" />
@@ -92,13 +97,13 @@ function ActiveChallengeCard({ enrollment, challenge, onPress }) {
           {pct}%
         </Text>
       </View>
-      <View style={[styles.progressBg, { backgroundColor: colors.border }]}>
+      <View style={[styles.progressBg, { backgroundColor: colors.border }]}> 
         <View
-          style={[styles.progressFill, { width: `${pct}%`, backgroundColor: challenge.color }]}
+          style={[styles.progressFill, { width: `${pct}%`, backgroundColor: safeChallenge.color ?? Colors.primary }]}
         />
       </View>
       <Text style={[styles.activeDaysText, { color: colors.textSecondary, fontFamily: "Nunito_400Regular" }]}>
-        {daysCompleted}/{challenge.duration_days} days completed
+        {daysCompleted}/{challengeDuration} days completed
       </Text>
     </Pressable>
   );
@@ -106,6 +111,7 @@ function ActiveChallengeCard({ enrollment, challenge, onPress }) {
 
 function ChallengeCard({ challenge, isEnrolled, onEnroll, onPress, index }) {
   const { colors } = useTheme();
+  const safeChallenge = challenge ?? {};
   const categoryColors = {
     fitness: "#E53935",
     health: "#43A047",
@@ -115,28 +121,28 @@ function ChallengeCard({ challenge, isEnrolled, onEnroll, onPress, index }) {
     nutrition: "#FB8C00",
     productivity: "#00897B",
   };
-  const catColor = categoryColors[challenge.category] ?? Colors.primary;
+  const catColor = categoryColors[safeChallenge.category] ?? Colors.primary;
 
   return (
     <Animated.View entering={FadeInDown.delay(index * 60).springify()}>
-      <Pressable onPress={onPress} style={[styles.challengeCard, { backgroundColor: colors.surface }]}>
-        <View style={[styles.challengeIcon, { backgroundColor: challenge.color + "20" }]}>
-          <ChallengeIcon icon={challenge.icon} color={challenge.color} size={26} />
+      <Pressable onPress={onPress} style={[styles.challengeCard, { backgroundColor: colors.surface }]}> 
+        <View style={[styles.challengeIcon, { backgroundColor: `${safeChallenge.color ?? Colors.primary}20` }]}> 
+          <ChallengeIcon icon={safeChallenge.icon} color={safeChallenge.color ?? Colors.primary} size={26} />
         </View>
         <View style={styles.challengeInfo}>
           <Text style={[styles.challengeTitle, { color: colors.text, fontFamily: "Nunito_700Bold" }]}>
-            {challenge.title}
+            {safeChallenge.title ?? "Challenge"}
           </Text>
-          <View style={[styles.categoryBadge, { backgroundColor: catColor + "20" }]}>
-            <Text style={[styles.categoryText, { color: catColor, fontFamily: "Nunito_600SemiBold" }]}>
-              {challenge.category}
+          <View style={[styles.categoryBadge, { backgroundColor: catColor + "20" }]}> 
+            <Text style={[styles.categoryText, { color: catColor, fontFamily: "Nunito_600SemiBold" }]}> 
+              {safeChallenge.category ?? "general"}
             </Text>
           </View>
           <Text
             style={[styles.challengeDesc, { color: colors.textSecondary, fontFamily: "Nunito_400Regular" }]}
             numberOfLines={2}
           >
-            {challenge.description}
+            {safeChallenge.description ?? ""}
           </Text>
         </View>
         {isEnrolled ? (
@@ -150,7 +156,7 @@ function ChallengeCard({ challenge, isEnrolled, onEnroll, onPress, index }) {
               e.stopPropagation();
               onEnroll();
             }}
-            style={[styles.joinBtn, { backgroundColor: challenge.color }]}
+            style={[styles.joinBtn, { backgroundColor: safeChallenge.color ?? Colors.primary }]}
           >
             <Text style={[styles.joinText, { fontFamily: "Nunito_700Bold" }]}>Join</Text>
           </Pressable>
@@ -169,14 +175,24 @@ export default function ChallengesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
 
+  const safeChallenges = Array.isArray(challenges) ? challenges : [];
+  const safeEnrollments = Array.isArray(enrollments) ? enrollments : [];
+
   const loadData = useCallback(async () => {
-    const [challengeData, enrollmentData] = await Promise.all([
-      getAllChallenges(),
-      getChallengeEnrollments(),
-    ]);
-    setChallenges(challengeData);
-    setEnrollments(enrollmentData);
-    setLoading(false);
+    try {
+      const [challengeData, enrollmentData] = await Promise.all([
+        getAllChallenges(),
+        getChallengeEnrollments(),
+      ]);
+      setChallenges(Array.isArray(challengeData) ? challengeData : []);
+      setEnrollments(Array.isArray(enrollmentData) ? enrollmentData : []);
+    } catch (err) {
+      console.error("Failed to load challenges:", err);
+      setChallenges([]);
+      setEnrollments([]);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -190,7 +206,8 @@ export default function ChallengesScreen() {
   }, [loadData]);
 
   const handleEnroll = async (challengeId) => {
-    const already = enrollments.some((e) => e.challenge_id === challengeId);
+    if (!challengeId) return;
+    const already = safeEnrollments.some((e) => e?.challenge_id === challengeId);
     if (already) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await enrollInChallenge(challengeId);
@@ -199,14 +216,14 @@ export default function ChallengesScreen() {
   };
 
   const isEnrolled = (challengeId) =>
-    enrollments.some((e) => e.challenge_id === challengeId);
+    safeEnrollments.some((e) => e?.challenge_id === challengeId);
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
   const bottomPadding = Platform.OS === "web" ? 34 : 0;
 
-  const activeEnrollments = enrollments.map((e) => ({
+  const activeEnrollments = safeEnrollments.map((e) => ({
     enrollment: e,
-    challenge: challenges.find((c) => c.id === e.challenge_id),
+    challenge: safeChallenges.find((c) => c?.id === e?.challenge_id),
   })).filter((x) => x.challenge);
 
   return (
@@ -243,7 +260,7 @@ export default function ChallengesScreen() {
               { color: activeTab === "active" ? Colors.primary : colors.textSecondary },
             ]}
           >
-            Active {enrollments.length > 0 ? `(${enrollments.length})` : ""}
+            Active {safeEnrollments.length > 0 ? `(${safeEnrollments.length})` : ""}
           </Text>
         </Pressable>
       </View>
@@ -302,14 +319,14 @@ export default function ChallengesScreen() {
                 3-stage method: Initiation (days 1-10), Consistency (11-21), Maintenance (22-30)
               </Text>
             </View>
-            {challenges.map((challenge, i) => (
+            {safeChallenges.map((challenge, i) => (
               <ChallengeCard
-                key={challenge.id}
+                key={challenge?.id || `challenge-${i}`}
                 challenge={challenge}
-                isEnrolled={isEnrolled(challenge.id)}
-                onEnroll={() => handleEnroll(challenge.id)}
+                isEnrolled={isEnrolled(challenge?.id)}
+                onEnroll={() => handleEnroll(challenge?.id)}
                 onPress={() => {
-                  const enrollment = enrollments.find((e) => e.challenge_id === challenge.id);
+                  const enrollment = safeEnrollments.find((e) => e?.challenge_id === challenge?.id);
                   if (enrollment) {
                     router.push({ pathname: "/challenge/[id]", params: { id: enrollment.id } });
                   }
