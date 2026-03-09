@@ -5,8 +5,8 @@ import { BlurView } from "expo-blur";
 import { Platform, StyleSheet, View } from "react-native";
 import React from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { useTheme } from "@/context/ThemeContext";
-import Colors from "@/constants/colors";
+import { useTheme } from "../../context/ThemeContext";
+import Colors from "../../constants/colors";
 
 function NativeTabLayout() {
   return (

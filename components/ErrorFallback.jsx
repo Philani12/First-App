@@ -127,9 +127,11 @@ export function ErrorFallback({ error, resetError }) {
                     { backgroundColor: theme.backgroundSecondary }]}>
                   <Text
                     style={[
-                      styles.errorText,{
+                      styles.errorText, {
                         color: theme.text,
-                        fontFa},]}selectable>
+                        fontFamily: "Nunito", 
+                      },
+                    ]}selectable>
                     {formatErrorDetails()}
                   </Text>
                 </View>
